@@ -67,6 +67,12 @@ services:
       chromadb:
         condition: service_started
     restart: unless-stopped
+    # GPU inference engines (llama.cpp --mlock, vLLM pinned memory) lock model
+    # pages into RAM. The default container memlock limit is ~8 MB, so locking
+    # even a small model fails with "failed to mlock ...: Cannot allocate
+    # memory". Unlimited memlock is the standard posture for ML containers.
+    ulimits:
+      memlock: -1
 
   chromadb:
     image: docker.io/chromadb/chroma:latest

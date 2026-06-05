@@ -176,6 +176,29 @@ export const ERROR_PATTERNS = [
     ],
   },
   {
+    // llama.cpp source build can't find the CUDA toolkit (nvcc/cudart/headers).
+    // Common in slim containers that pass the GPU through but don't bundle the
+    // CUDA toolkit. Must be matched BEFORE the generic "Cannot allocate memory"
+    // rule, which would otherwise mislabel this as a CPU-RAM/swap problem.
+    pattern: /CUDA Toolkit not found|Could NOT find CUDAToolkit|missing:\s*CUDA_CUDART|Unable to find cudart|ggml-cuda\/CMakeLists/i,
+    message: 'CUDA toolkit not found — cannot build a GPU llama.cpp here.',
+    suggestion: 'Suggested action: the GPU is passed through but this image has no CUDA toolkit (nvcc + cudart dev libs) to compile llama-server. Install a prebuilt CUDA build of llama-cpp-python (pip install llama-cpp-python with the matching cuXXX wheel index), or serve with the vLLM backend instead, or run Odysseus natively on a host with the CUDA toolkit. Without it, llama.cpp falls back to CPU only.',
+    fixes: [
+      { label: 'Edit serve', action: (panel) => _openServeEditFromDiagnosis(panel) },
+    ],
+  },
+  {
+    // llama.cpp --mlock / vLLM pinned memory failing to lock pages into RAM.
+    // This is the container's memlock ulimit (default ~8 MB), NOT a shortage of
+    // RAM or swap — so it must NOT route to the "Retry without swap" hint below.
+    pattern: /failed to mlock|mlock.*Cannot allocate memory|RLIMIT_MEMLOCK/i,
+    message: 'Could not lock model into RAM — container memlock limit too low.',
+    suggestion: 'Suggested action: raise the container memlock limit. In docker-compose.yml the odysseus service needs "ulimits:\\n  memlock: -1", then recreate with: docker compose up -d. (This is the memlock RLIMIT, not free RAM.)',
+    fixes: [
+      { label: 'Edit serve', action: (panel) => _openServeEditFromDiagnosis(panel) },
+    ],
+  },
+  {
     pattern: /Too large swap space|swap space.*total CPU memory/i,
     message: 'Swap space too large for available CPU memory.',
     fixes: [
