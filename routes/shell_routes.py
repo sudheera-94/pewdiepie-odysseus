@@ -1010,10 +1010,16 @@ def setup_shell_routes() -> APIRouter:
                     importlib.import_module(pkg["name"])
                     importlib_metadata.version(_pip_dist_name(pkg))
                     pkg["installed"] = True
-                except ImportError:
+                except (ImportError, importlib_metadata.PackageNotFoundError):
                     pkg["installed"] = False
-                except importlib_metadata.PackageNotFoundError:
+                except Exception as e:
+                    # The package is present but its import blows up (e.g. a
+                    # torch/torchvision ABI mismatch raising RuntimeError). Report
+                    # it as unavailable with a note rather than 500-ing the whole
+                    # listing — one broken optional package must not break the page.
                     pkg["installed"] = False
+                    pkg["status_note"] = f"installed but failed to import: {type(e).__name__}: {e}"
+                    logger.warning("Package import probe failed for %s: %s", pkg["name"], e)
 
             if pkg.get("installed"):
                 update_status = _package_pip_update_status(pkg, probe)
