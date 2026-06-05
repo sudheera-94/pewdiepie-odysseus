@@ -157,6 +157,18 @@ export const ERROR_PATTERNS = [
     ],
   },
   {
+    // llama.cpp GPU OOM. Its wording differs from vLLM/torch above, and the fix
+    // is to shrink the context (a single-GPU llama.cpp serve has no TP knob), so
+    // this must be matched separately rather than falling into the vLLM rule.
+    pattern: /cudaMalloc failed:\s*out of memory|failed to allocate.*(buffer|kv cache)|failed to allocate buffer for kv cache|Failed to create llama_context/i,
+    message: 'GPU out of memory loading the model — KV cache (context) too large for VRAM.',
+    suggestion: 'Suggested action: lower Max Context. KV-cache memory grows linearly with context — e.g. an 8 GB GPU fits a Q4 8B model at ~8192 but OOMs near 20k. To keep more context, enable Flash Attn and set Cache Type to q8_0, which roughly halves KV memory.',
+    fixes: [
+      { label: 'Lower max context to 8192', action: (panel) => _setPanelField(panel, 'ctx', '8192') },
+      { label: 'Lower max context to 4096', action: (panel) => _setPanelField(panel, 'ctx', '4096') },
+    ],
+  },
+  {
     pattern: /not divisible by weight quantization|quantization block/i,
     message: 'FP8 MoE quantization is incompatible with this tensor-parallel split.',
     suggestion: 'Suggested action: retry with a lower tensor-parallel size, such as TP=4 or TP=2. If it still fails, use a non-FP8/GGUF version of the model.',
